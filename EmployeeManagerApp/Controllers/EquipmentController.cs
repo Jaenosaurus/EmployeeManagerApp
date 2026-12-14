@@ -35,15 +35,14 @@ namespace EmployeeManagerApp.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("ItemName,Category,Price")] Equipment equipment)
         {
-            if (!ModelState.IsValid)
+            if (ModelState.IsValid)
             {
-                return View(equipment);
+                _context.Add(equipment);
+                await _context.SaveChangesAsync();
+                TempData["Success"] = "Equipment added successfully.";
+                return RedirectToAction(nameof(Index));
             }
-
-            _context.Add(equipment);
-            await _context.SaveChangesAsync();
-            TempData["Success"] = "Equipment added successfully.";
-            return RedirectToAction(nameof(Index));
+            return View(equipment);
         }
 
         // GET: Equipment/Edit/5
@@ -64,25 +63,22 @@ namespace EmployeeManagerApp.Controllers
         {
             if (id != equipment.Id) return NotFound();
 
-            if (!ModelState.IsValid)
+            if (ModelState.IsValid)
             {
-                return View(equipment);
+                try
+                {
+                    _context.Update(equipment);
+                    await _context.SaveChangesAsync();
+                    TempData["Success"] = "Equipment updated successfully.";
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    if (!await EquipmentExists(equipment.Id)) return NotFound();
+                    throw;
+                }
+                return RedirectToAction(nameof(Index));
             }
-
-            try
-            {
-                _context.Update(equipment);
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!await _context.Equipment.AnyAsync(e => e.Id == equipment.Id))
-                    return NotFound();
-                throw;
-            }
-
-            TempData["Success"] = "Equipment updated successfully.";
-            return RedirectToAction(nameof(Index));
+            return View(equipment);
         }
 
         // GET: Equipment/Delete/5
@@ -108,10 +104,14 @@ namespace EmployeeManagerApp.Controllers
             {
                 _context.Equipment.Remove(equipment);
                 await _context.SaveChangesAsync();
-                TempData["Success"] = "Equipment deleted.";
+                TempData["Success"] = "Equipment deleted successfully.";
             }
-
             return RedirectToAction(nameof(Index));
+        }
+
+        private Task<bool> EquipmentExists(int id)
+        {
+            return _context.Equipment.AnyAsync(e => e.Id == id);
         }
     }
 }
